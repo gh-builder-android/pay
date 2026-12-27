@@ -1,5 +1,6 @@
 // BNPay template backend. Edit only PRODUCTS and onPaid().
 const PRODUCTS = {
+  test: '10.00',
   premium: '100.00',
   donate: '50.00',
 };
