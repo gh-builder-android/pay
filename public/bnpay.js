@@ -8,7 +8,7 @@ async function bnpayBuy(product) {
     body: JSON.stringify({ product }),
   });
   const data = await res.json();
-  if (!res.ok) return alert('পেমেন্ট শুরু করা যায়নি।');
+  if (!res.ok) return alert('পেমেন্ট শুরু করা যায়নি: ' + res.status + ' ' + (data.error || ''));
   localStorage.setItem('bnpay_order', data.id);
   location.href = data.pay_url;
 }
