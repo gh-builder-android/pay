@@ -1,12 +1,46 @@
 <!doctype html>
+<html lang="bn">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BNPay demo</title>
-<button onclick="bnpayBuy('premium')">প্রিমিয়াম কিনুন ৳100</button>
-<p id="msg"></p>
+<title>টেস্ট পেমেন্ট</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; display: grid; place-items: center; padding: 20px; font-family: system-ui, sans-serif; background: #0b0f19; color: #f1f5f9; }
+  .card { width: 100%; max-width: 360px; padding: 32px 24px; text-align: center; background: #131a2b; border: 1px solid #1f2a44; border-radius: 24px; }
+  .tag { display: inline-block; padding: 4px 12px; font-size: 12px; color: #10b981; background: #10b98122; border-radius: 99px; }
+  h1 { margin-top: 16px; font-size: 22px; }
+  .price { margin: 16px 0; font-size: 48px; font-weight: 700; color: #10b981; }
+  p { color: #94a3b8; font-size: 14px; }
+  button { width: 100%; margin-top: 24px; padding: 16px; font-size: 17px; font-weight: 700; color: #0b0f19; background: #10b981; border: 0; border-radius: 14px; }
+  button:disabled { opacity: .5; }
+  #msg { margin-top: 16px; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <span class="tag">BNPay টেস্ট</span>
+    <h1>টেস্ট পেমেন্ট</h1>
+    <div class="price">৳10</div>
+    <p>বিকাশ বা নগদে পেমেন্ট করে সিস্টেম যাচাই করুন</p>
+    <button id="buy">১০ টাকা পে করুন</button>
+    <p id="msg"></p>
+  </main>
 <script src="bnpay.js"></script>
 <script>
-  bnpayCheck().then((o) => {
-    if (o?.status === 'paid') document.getElementById('msg').textContent = 'পেমেন্ট সফল: ' + o.product;
-  });
+  const btn = document.getElementById('buy');
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try { await bnpayBuy('test'); } finally { setTimeout(() => (btn.disabled = false), 3000); }
+  };
+  const text = { paid: 'পেমেন্ট সফল ✓', submitted: 'যাচাই চলছে...', review: 'অ্যাডমিন যাচাই করবেন', expired: 'আগের অর্ডারের সময় শেষ' };
+  async function check() {
+    const order = await bnpayCheck();
+    document.getElementById('msg').textContent = text[order?.status] || '';
+  }
+  check();
+  addEventListener('pageshow', check);
+  setInterval(check, 5000);
 </script>
+</body>
+</html>
