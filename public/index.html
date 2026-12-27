@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BNPay demo</title>
+<button onclick="bnpayBuy('premium')">প্রিমিয়াম কিনুন ৳100</button>
+<p id="msg"></p>
+<script src="bnpay.js"></script>
+<script>
+  bnpayCheck().then((o) => {
+    if (o?.status === 'paid') document.getElementById('msg').textContent = 'পেমেন্ট সফল: ' + o.product;
+  });
+</script>

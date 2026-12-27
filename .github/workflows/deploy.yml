@@ -1,0 +1,65 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BNPAY_API_KEY: ${{ secrets.BNPAY_API_KEY }}
+      BNPAY_WEBHOOK_SECRET: ${{ secrets.BNPAY_WEBHOOK_SECRET }}
+      WORKER_NAME: ${{ vars.WORKER_NAME }}
+      BNPAY_URL: ${{ vars.BNPAY_URL || 'https://bnpay-gateway.muhammedomor-dev.workers.dev' }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check settings
+        run: |
+          for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BNPAY_API_KEY BNPAY_WEBHOOK_SECRET WORKER_NAME; do
+            if [ -z "${!n}" ]; then echo "::error::Missing $n"; exit 1; fi
+          done
+          if ! echo "$WORKER_NAME" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$'; then
+            echo "::error::WORKER_NAME: only small letters, numbers and -"; exit 1
+          fi
+
+      - name: Find or create KV, write config
+        run: |
+          cat > kv.js <<'JS'
+          const { execFileSync } = require('child_process');
+          const fs = require('fs');
+          const run = (...a) => execFileSync('npx', ['--yes', 'wrangler@4', ...a], { encoding: 'utf8' });
+          const title = process.env.WORKER_NAME + '-orders';
+          const find = () => JSON.parse(run('kv', 'namespace', 'list')).find((n) => n.title === title);
+          let ns = find();
+          if (!ns) { run('kv', 'namespace', 'create', title); ns = find(); }
+          if (!ns) throw new Error('KV namespace not found');
+          const vars = { BNPAY_URL: process.env.BNPAY_URL.replace(/\/+$/, '') };
+          if (process.env.SITE_URL) vars.SITE_URL = process.env.SITE_URL;
+          fs.writeFileSync('wrangler.json', JSON.stringify({
+            name: process.env.WORKER_NAME,
+            main: 'src/worker.js',
+            compatibility_date: '2024-12-01',
+            compatibility_flags: ['global_fetch_strictly_public'],
+            assets: { directory: 'public' },
+            kv_namespaces: [{ binding: 'ORDERS', id: ns.id }],
+            workers_dev: true,
+            vars,
+          }));
+          JS
+          node kv.js
+
+      - name: Deploy
+        run: npx --yes wrangler@4 deploy
+
+      - name: Save Worker secrets
+        run: |
+          printf '%s' "$BNPAY_API_KEY" | npx --yes wrangler@4 secret put BNPAY_API_KEY
+          printf '%s' "$BNPAY_WEBHOOK_SECRET" | npx --yes wrangler@4 secret put BNPAY_WEBHOOK_SECRET
